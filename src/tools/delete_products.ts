@@ -7,29 +7,27 @@ export const deleteProductsSchema = {
     .min(1)
     .max(100)
     .describe(
-      "FLUF product ids to delete (e.g. [12345, 67890]). Max 100 per call. " +
-        "Obtain these from list_products — it returns each product's `fluf_id` " +
-        "field."
+      "FLUF product ids to delete (e.g. [12345, 67890]), from the `fluf_id` field of " +
+        "list_products. Max 100 per call."
     ),
   also_delist: z
     .boolean()
     .optional()
     .describe(
       "If true, also end the listing on every marketplace the product is live on " +
-        "(cannot be undone). Default false: only the FLUF record is deleted and live " +
-        "marketplace listings stay up. Only set true when the user explicitly asks."
+        "(cannot be undone), using 1 credit per product taken down. Default false: only the FLUF record is deleted and live " +
+        "marketplace listings stay up."
     ),
 };
 
 export const deleteProductsDescription =
   "Delete FLUF products. By default only the FLUF record is removed and every " +
-  "marketplace listing is left untouched; pass `also_delist: true` to also end the " +
-  "listings on every marketplace they are live on, which cannot be undone. Deleted " +
-  "FLUF records go to Recently Deleted in the dashboard and can be restored for 60 " +
-  "days. Always confirm with the user first and list which products will be deleted " +
-  "(by title or id). Suited to sold-out or obsolete inventory. " +
-  "Requires Pro plan (API tokens on lower plans are read-only and the request " +
-  "will return a 403 'plan limit' error).";
+  "marketplace listing is left untouched; `also_delist: true` also ends the " +
+  "listings on every marketplace they are live on, which cannot be undone. " +
+  "Deleted FLUF records go to Recently Deleted in the dashboard and can be " +
+  "restored for 60 days. Suited to sold-out or obsolete inventory. Requires Super " +
+  "Seller (API tokens on other plans are read-only and the request returns a 403 " +
+  "'plan limit' error).";
 
 export async function runDeleteProducts(
   client: FlufClient,

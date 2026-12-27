@@ -6,20 +6,20 @@
     "url": "https://github.com/FLUF-io/fluf-mcp",
     "source": "github"
   },
-  "version": "0.2.7",
+  "version": "0.2.11",
   "websiteUrl": "https://fluf.io",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "fluf-mcp",
-      "version": "0.2.7",
+      "version": "0.2.11",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "FLUF_API_TOKEN",
-          "description": "Personal access token from https://fluf.io/connect/settings (Developer tab). Requires an active FLUF plan.",
+          "description": "Personal access token from https://fluf.io/connect/developers. Requires an active FLUF plan.",
           "isRequired": true,
           "isSecret": true,
           "format": "string"

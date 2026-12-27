@@ -6,8 +6,8 @@ export const getOrdersSchema = {
     .string()
     .optional()
     .describe(
-      "Filter by the channel the order came from (e.g. 'depop'). " +
-        "Call list_channels for valid values. Omit for all channels."
+      "Filter by the channel the order came from (e.g. 'depop'); list_channels " +
+        "returns the valid values. Omit for all channels."
     ),
   status: z.string().optional().describe("Filter by order status."),
   search: z.string().optional().describe("Search buyer, item or order reference."),

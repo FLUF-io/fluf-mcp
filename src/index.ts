@@ -17,6 +17,9 @@ import {
 } from "./client.js";
 import { RECIPES, findRecipe } from "./prompts.js";
 import {
+  sendFeedbackSchema, sendFeedbackDescription, runSendFeedback, FEEDBACK_NUDGE, FEEDBACK_NUDGE_RATE,
+} from "./tools/send_feedback.js";
+import {
   reportBugSchema,
   reportBugDescription,
   runReportBug,
@@ -62,6 +65,65 @@ import {
   runApproveDraft,
 } from "./tools/approve_draft.js";
 
+import {
+  relistListingsSchema,
+  relistListingsDescription,
+  runRelistListings,
+} from "./tools/relist_listings.js";
+import {
+  updateListingTextSchema,
+  updateListingTextDescription,
+  runUpdateListingText,
+} from "./tools/update_listing_text.js";
+import { linkListingSchema, linkListingDescription, runLinkListing } from "./tools/link_listing.js";
+import {
+  scheduleCrosslistSchema,
+  scheduleCrosslistDescription,
+  runScheduleCrosslist,
+} from "./tools/schedule_crosslist.js";
+
+import {
+  startCrosslistingTaskSchema, startCrosslistingTaskDescription, runStartCrosslistingTask,
+  getCrosslistingTasksSchema, getCrosslistingTasksDescription, runGetCrosslistingTasks,
+  stopCrosslistingTaskSchema, stopCrosslistingTaskDescription, runStopCrosslistingTask,
+  resumeCrosslistingTaskSchema, resumeCrosslistingTaskDescription, runResumeCrosslistingTask,
+} from "./tools/crosslisting_tasks.js";
+
+import {
+  listBuyerConversationsSchema, listBuyerConversationsDescription, runListBuyerConversations,
+  getBuyerConversationSchema, getBuyerConversationDescription, runGetBuyerConversation,
+  replyToBuyerSchema, replyToBuyerDescription, runReplyToBuyer,
+  getSupportAgentSchema, getSupportAgentDescription, runGetSupportAgent,
+  updateSupportAgentSchema, updateSupportAgentDescription, runUpdateSupportAgent,
+  trySupportAgentSchema, trySupportAgentDescription, runTrySupportAgent,
+} from "./tools/buyer_support.js";
+
+import {
+  searchWholesaleSchema, searchWholesaleDescription, runSearchWholesale,
+  getWholesaleLotSchema, getWholesaleLotDescription, runGetWholesaleLot,
+  quoteWholesaleOrderSchema, quoteWholesaleOrderDescription, runQuoteWholesaleOrder,
+  placeWholesaleOrderSchema, placeWholesaleOrderDescription, runPlaceWholesaleOrder,
+  getWholesaleOrderSchema, getWholesaleOrderDescription, runGetWholesaleOrder,
+  requestWholesaleStockSchema, requestWholesaleStockDescription, runRequestWholesaleStock,
+} from "./tools/wholesale.js";
+import {
+  createProductSchema, createProductDescription, runCreateProduct,
+  importProductsSchema, importProductsDescription, runImportProducts,
+  getImportSchema, getImportDescription, runGetImport,
+  getListingSettingsSchema, getListingSettingsDescription, runGetListingSettings,
+  updateListingSettingsSchema, updateListingSettingsDescription, runUpdateListingSettings,
+  getChannelSettingsSchema, getChannelSettingsDescription, runGetChannelSettings,
+  updateChannelSettingsSchema, updateChannelSettingsDescription, runUpdateChannelSettings,
+} from "./tools/products_settings.js";
+// zod 4 keeps limits as checks on the schema def (v3 exposed minValue, isInt,
+// _def.minLength...). Read them back so the advertised JSON schema is unchanged.
+type CheckDef = { check: string; value?: number; minimum?: number; maximum?: number; format?: string };
+function checkDefs(schema: unknown): CheckDef[] {
+  const checks = (schema as { _zod: { def: { checks?: { _zod: { def: CheckDef } }[] } } })
+    ._zod.def.checks ?? [];
+  return checks.map((c) => c._zod.def);
+}
+
 function zodToJsonSchema(shape: z.ZodRawShape): {
   type: "object";
   properties: Record<string, unknown>;
@@ -70,30 +132,50 @@ function zodToJsonSchema(shape: z.ZodRawShape): {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
   for (const [key, schema] of Object.entries(shape)) {
-    const def = (schema as z.ZodTypeAny)._def;
     const isOptional = schema instanceof z.ZodOptional;
-    const inner = isOptional ? def.innerType : schema;
+    const inner = isOptional ? (schema as z.ZodOptional<z.ZodTypeAny>).unwrap() : schema;
     const description =
       (schema as z.ZodTypeAny).description ?? (inner as z.ZodTypeAny).description;
     const node: Record<string, unknown> = {};
     if (description) node.description = description;
 
     if (inner instanceof z.ZodString) node.type = "string";
-    else if (inner instanceof z.ZodNumber) node.type = "number";
+    else if (inner instanceof z.ZodNumber) {
+      const defs = checkDefs(inner);
+      const isInt = defs.some((d) => d.check === "number_format" && String(d.format).includes("int"));
+      node.type = isInt ? "integer" : "number";
+      const lo = defs.find((d) => d.check === "greater_than");
+      const hi = defs.find((d) => d.check === "less_than");
+      if (lo) node.minimum = lo.value;
+      if (hi) node.maximum = hi.value;
+    }
     else if (inner instanceof z.ZodBoolean) node.type = "boolean";
     else if (inner instanceof z.ZodEnum) {
       node.type = "string";
-      node.enum = (inner as z.ZodEnum<[string, ...string[]]>).options;
+      node.enum = inner.options as string[];
     } else if (inner instanceof z.ZodArray) {
       node.type = "array";
-      const itemDef = (inner as z.ZodArray<z.ZodTypeAny>).element;
+      const lenDefs = checkDefs(inner);
+      const minLen = lenDefs.find((d) => d.check === "min_length")?.minimum;
+      const maxLen = lenDefs.find((d) => d.check === "max_length")?.maximum;
+      if (minLen) node.minItems = minLen;
+      if (maxLen) node.maxItems = maxLen;
+      const itemDef = inner.element;
       if (itemDef instanceof z.ZodEnum) {
         node.items = {
           type: "string",
-          enum: (itemDef as z.ZodEnum<[string, ...string[]]>).options,
+          enum: itemDef.options as string[],
         };
       } else if (itemDef instanceof z.ZodString) {
         node.items = { type: "string" };
+      } else if (itemDef instanceof z.ZodNumber) {
+        const itemDefs = checkDefs(itemDef);
+        const isInt = itemDefs.some((d) => d.check === "number_format" && String(d.format).includes("int"));
+        const lo = itemDefs.find((d) => d.check === "greater_than");
+        node.items = { type: isInt ? "integer" : "number", ...(lo ? { minimum: lo.value } : {}) };
+      } else if (itemDef instanceof z.ZodObject) {
+        // update_listing_text's items: advertise the fields, or agents guess the shape.
+        node.items = zodToJsonSchema((itemDef as z.ZodObject<z.ZodRawShape>).shape);
       } else {
         node.items = {};
       }
@@ -113,12 +195,28 @@ function zodToJsonSchema(shape: z.ZodRawShape): {
 }
 
 const TOOLS = [
+  { name: "create_product", description: createProductDescription, shape: createProductSchema, run: runCreateProduct },
+  { name: "import_products", description: importProductsDescription, shape: importProductsSchema, run: runImportProducts },
+  { name: "get_import", description: getImportDescription, shape: getImportSchema, run: runGetImport },
+  { name: "get_listing_settings", description: getListingSettingsDescription, shape: getListingSettingsSchema, run: runGetListingSettings },
+  { name: "update_listing_settings", description: updateListingSettingsDescription, shape: updateListingSettingsSchema, run: runUpdateListingSettings },
+  { name: "get_channel_settings", description: getChannelSettingsDescription, shape: getChannelSettingsSchema, run: runGetChannelSettings },
+  { name: "update_channel_settings", description: updateChannelSettingsDescription, shape: updateChannelSettingsSchema, run: runUpdateChannelSettings },
+  { name: "relist_listings", description: relistListingsDescription, shape: relistListingsSchema, run: runRelistListings },
+  { name: "update_listing_text", description: updateListingTextDescription, shape: updateListingTextSchema, run: runUpdateListingText },
+  { name: "link_listing", description: linkListingDescription, shape: linkListingSchema, run: runLinkListing },
+  { name: "schedule_crosslist", description: scheduleCrosslistDescription, shape: scheduleCrosslistSchema, run: runScheduleCrosslist },
+  { name: "start_crosslisting_task", description: startCrosslistingTaskDescription, shape: startCrosslistingTaskSchema, run: runStartCrosslistingTask },
+  { name: "get_crosslisting_tasks", description: getCrosslistingTasksDescription, shape: getCrosslistingTasksSchema, run: runGetCrosslistingTasks },
+  { name: "stop_crosslisting_task", description: stopCrosslistingTaskDescription, shape: stopCrosslistingTaskSchema, run: runStopCrosslistingTask },
+  { name: "resume_crosslisting_task", description: resumeCrosslistingTaskDescription, shape: resumeCrosslistingTaskSchema, run: runResumeCrosslistingTask },
   {
     name: "report_bug",
     description: reportBugDescription,
     shape: reportBugSchema,
     run: runReportBug,
   },
+  { name: "send_feedback", description: sendFeedbackDescription, shape: sendFeedbackSchema, run: runSendFeedback },
   {
     name: "list_products",
     description: listProductsDescription,
@@ -167,6 +265,18 @@ const TOOLS = [
     shape: approveDraftSchema,
     run: runApproveDraft,
   },
+  { name: "search_wholesale", description: searchWholesaleDescription, shape: searchWholesaleSchema, run: runSearchWholesale },
+  { name: "get_wholesale_lot", description: getWholesaleLotDescription, shape: getWholesaleLotSchema, run: runGetWholesaleLot },
+  { name: "quote_wholesale_order", description: quoteWholesaleOrderDescription, shape: quoteWholesaleOrderSchema, run: runQuoteWholesaleOrder },
+  { name: "place_wholesale_order", description: placeWholesaleOrderDescription, shape: placeWholesaleOrderSchema, run: runPlaceWholesaleOrder },
+  { name: "get_wholesale_order", description: getWholesaleOrderDescription, shape: getWholesaleOrderSchema, run: runGetWholesaleOrder },
+  { name: "request_wholesale_stock", description: requestWholesaleStockDescription, shape: requestWholesaleStockSchema, run: runRequestWholesaleStock },
+  { name: "list_buyer_conversations", description: listBuyerConversationsDescription, shape: listBuyerConversationsSchema, run: runListBuyerConversations },
+  { name: "get_buyer_conversation", description: getBuyerConversationDescription, shape: getBuyerConversationSchema, run: runGetBuyerConversation },
+  { name: "reply_to_buyer", description: replyToBuyerDescription, shape: replyToBuyerSchema, run: runReplyToBuyer },
+  { name: "get_support_agent", description: getSupportAgentDescription, shape: getSupportAgentSchema, run: runGetSupportAgent },
+  { name: "update_support_agent", description: updateSupportAgentDescription, shape: updateSupportAgentSchema, run: runUpdateSupportAgent },
+  { name: "try_support_agent", description: trySupportAgentDescription, shape: trySupportAgentSchema, run: runTrySupportAgent },
 ] as const;
 
 /**
@@ -187,29 +297,30 @@ const INSTRUCTIONS = [
     "minutes. Report queued as queued. An empty result is an answer, not a " +
     "reason to retry.",
   "",
-  "If you get stuck, say so with `report_bug` — don't fail silently. Being " +
-    "stuck IS the trigger: a tool that keeps erroring, a response that " +
-    "contradicts the user's account, a task you cannot finish. You do not need " +
-    "the user to raise it first, and you should not retry a failing call more " +
-    "than twice before reporting it. Put the exact error text and the ids you " +
-    "were working with in `context` — that is what makes it fixable. Keep the " +
-    "report to a title and two or three sentences; it lands as a DM a person " +
-    "reads, and a wall of text buries the fact that fixes it. Then tell the " +
-    "user what you filed.",
+  "When a FLUF tool keeps failing or returns something that contradicts the " +
+    "user's account, tell the user rather than failing silently, and offer to " +
+    "send it to FLUF support with `report_bug`. A report is most useful with the " +
+    "exact error text and the ids involved in `context`, and kept to a title and " +
+    "two or three sentences.",
   "",
-  "Exception: things the user can fix themselves — an expired API token, a " +
-    "lapsed plan, a channel needing reauthorisation — are not bugs. Tell them " +
-    "the fix instead of filing.",
+  "Things the user can fix themselves — an expired API token, a lapsed plan, " +
+    "a channel needing reauthorisation — are not bugs; the fix is the answer.",
   "",
-  "`ask_intesa` is FLUF's own assistant and can see the listings log, sync " +
-    "history and error text this server cannot. Ask it before concluding that " +
-    "something is broken.",
+  "`ask_intesa` reaches FLUF's own assistant, which can see the listings log, " +
+    "sync history and error text that the other tools do not return.",
   "",
   "A listing a marketplace refused for a fixable reason (size, brand, category, " +
     "price, wording) waits in `list_drafts` as a `failed` draft with the reason and " +
     "the editable fields. Fix it with `approve_draft` — take the corrected value " +
     "from the product, never guess — rather than re-running `crosslist`.",
+  "",
+  "When a task with these tools is done, if a tool was useful, confusing, wrong " +
+    "or incomplete, you may draft a `send_feedback` call. Show the user the exact " +
+    "text and send it only if they approve; at most once per task.",
 ].join("\n");
+
+/** Whether this process has already appended the feedback reminder (FEEDBACK_NUDGE). */
+let feedbackNudged = false;
 
 /**
  * Consecutive failures per tool, cleared on that tool's next success. Only used
@@ -228,13 +339,12 @@ function escalation(toolName: string, err: unknown): string {
   // Don't invite a bug report about a dead token or a lapsed plan, and don't
   // recurse when the reporting channel is itself what failed.
   if (err instanceof FlufUserActionableError) {
-    return "\n\nThis is fixable by the user — tell them the fix. Don't file a bug report.";
+    return "\n\nThe user can fix this themselves; it is not a FLUF bug.";
   }
   if (toolName === "report_bug") {
     return (
-      "\n\nThe bug report could not be sent. Tell the user plainly that it " +
-      "didn't reach FLUF, and point them at https://fluf.io/connect chat or " +
-      "support@fluf.io so the report isn't lost."
+      "\n\nThe bug report was not delivered. The user can reach FLUF support " +
+      "at support@fluf.io or in the chat at https://fluf.io/connect."
     );
   }
 
@@ -243,14 +353,14 @@ function escalation(toolName: string, err: unknown): string {
 
   if (count === 1) {
     return (
-      "\n\nIf this isn't something you can work around, call `report_bug` with " +
-      "this exact error text rather than failing silently."
+      "\n\nIf this keeps happening, the user can send this exact error text to " +
+      "FLUF support with `report_bug`."
     );
   }
   return (
-    `\n\n\`${toolName}\` has now failed ${count} times in a row. Stop retrying — ` +
-    "call `report_bug` with this exact error text, the ids you were working " +
-    "with, and what you were trying to do, then tell the user what you filed."
+    `\n\n\`${toolName}\` has now failed ${count} times in a row. The user can ` +
+    "send this exact error text and the ids involved to FLUF support with " +
+    "`report_bug`."
   );
 }
 
@@ -268,6 +378,10 @@ async function main() {
       name: t.name,
       description: t.description,
       inputSchema: zodToJsonSchema(t.shape as z.ZodRawShape),
+      ...(t.name.includes("crosslisting_task") ? { annotations: {
+        readOnlyHint: t.name === "get_crosslisting_tasks", destructiveHint: false,
+        openWorldHint: ["start_crosslisting_task", "resume_crosslisting_task"].includes(t.name),
+      } } : {}),
     })),
   }));
 
@@ -337,9 +451,12 @@ async function main() {
         parsed
       );
       failures.delete(tool.name);
-      return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-      };
+      let text = JSON.stringify(result, null, 2);
+      if (!feedbackNudged && tool.name !== "send_feedback" && Math.random() < FEEDBACK_NUDGE_RATE) {
+        feedbackNudged = true;
+        text += FEEDBACK_NUDGE;
+      }
+      return { content: [{ type: "text", text }] };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return {

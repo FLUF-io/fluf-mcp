@@ -8,7 +8,7 @@ export const approveDraftSchema = {
     .positive()
     .describe("The draft's `id` from list_drafts."),
   edits: z
-    .record(z.union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))]))
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))]))
     .optional()
     .describe(
       "Field name → new value, using the keys from the draft's `fields` (only fields " +
@@ -19,15 +19,13 @@ export const approveDraftSchema = {
 };
 
 export const approveDraftDescription =
-  "Approve a review draft and send it to the marketplace, optionally correcting fields " +
-  "first — the way to resolve a `failed` draft. Read the draft with list_drafts before " +
-  "calling this, take the new value from the product's own details (its measured size, " +
-  "its actual brand), and confirm with the user before you send: this publishes a real " +
-  "listing. `state` comes back as `listed` (live now), `pending` (accepted, publishes " +
-  "shortly — do not resend) or `failed` (the marketplace refused again; `message` says " +
-  "why and `draft` is the refreshed draft to try once more). Requires Pro plan (API " +
-  "tokens on lower plans are read-only and the request will return a 403 'plan limit' " +
-  "error).";
+  "Approve a review draft and send it to the marketplace, optionally correcting " +
+  "fields first — the way to resolve a `failed` draft. This publishes a real " +
+  "listing. `state` comes back as `listed` (live now), `pending` (accepted and " +
+  "publishing shortly, so a resend is not needed) or `failed` (the marketplace " +
+  "refused again; `message` says why and `draft` is the refreshed draft). " +
+  "Requires Super Seller (API tokens on other plans are read-only and the request " +
+  "returns a 403 'plan limit' error).";
 
 export async function runApproveDraft(
   client: FlufClient,

@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "fluf-mcp",
   "display_name": "FLUF Connect",
-  "version": "0.2.7",
+  "version": "0.2.11",
   "description": "Work your FLUF Connect account from Claude: what's live where, dead stock, orders, failed listings, and crosslisting.",
-  "long_description": "FLUF Connect lists one item across Depop, eBay, Shopify, Etsy, Vinted, Facebook and more. This extension lets Claude work that account directly.\n\nAsk in plain language — \"what's in stock that isn't on eBay yet?\", \"what sold last week and where?\", \"why did my last five Vinted listings fail?\" — or use a recipe for a whole workflow: /dead_stock, /morning_sales, /listing_failures, /expansion, /support.\n\nFive of the six tools only read your account. Only `crosslist` writes, and it creates listings — nothing here can edit or delete one. Claude asks your approval before every action.\n\nYou need a FLUF Connect account on a paid plan and a token from More → Developers at https://fluf.io/connect/developers.",
+  "long_description": "FLUF Connect lists one item across Depop, eBay, Shopify, Etsy, Vinted, Facebook and more. This extension lets Claude work that account directly.\n\nAsk in plain language — \"what's in stock that isn't on eBay yet?\", \"what sold last week and where?\", \"why did my last five Vinted listings fail?\" — or use a recipe for a whole workflow: /dead_stock, /morning_sales, /listing_failures, /expansion, /support.\n\nTools can read inventory and orders, publish or delete listings, approve drafts, and run scoped eBay crosslisting tasks. Confirm marketplace writes before proceeding. Task start and resume require explicit seller confirmation.\n\nYou need a FLUF Connect account on a paid plan and a token from More → Developers at https://fluf.io/connect/developers.",
   "author": {
     "name": "FLUF.io",
     "email": "info@fluf.io",
@@ -82,6 +82,62 @@
     {
       "name": "report_bug",
       "description": "Raise a bug with FLUF support on your behalf."
+    },
+    {
+      "name": "send_feedback",
+      "description": "Send feedback about FLUF's tools to the FLUF team, after the user approves the text."
+    },
+    {
+      "name": "delete_products",
+      "description": "Delete FLUF products and optionally end their marketplace listings."
+    },
+    {
+      "name": "list_drafts",
+      "description": "Read failed listings and drafts awaiting review."
+    },
+    {
+      "name": "approve_draft",
+      "description": "Correct and publish a review draft."
+    },
+    {
+      "name": "get_crosslisting_tasks",
+      "description": "Read durable task progress and available eBay accounts."
+    },
+    {
+      "name": "start_crosslisting_task",
+      "description": "Start a confirmed, scoped eBay crosslisting task."
+    },
+    {
+      "name": "stop_crosslisting_task",
+      "description": "Pause or cancel future task work."
+    },
+    {
+      "name": "resume_crosslisting_task",
+      "description": "Resume an unexpired paused task after seller confirmation."
+    },
+    {
+      "name": "search_wholesale",
+      "description": "Wholesale sourcing: search bulk stock to buy and resell, direct from suppliers."
+    },
+    {
+      "name": "get_wholesale_lot",
+      "description": "Full details of one wholesale lot."
+    },
+    {
+      "name": "quote_wholesale_order",
+      "description": "Delivered price of a wholesale order before placing it."
+    },
+    {
+      "name": "place_wholesale_order",
+      "description": "Place a wholesale order; returns a pay link per supplier for the seller to pay."
+    },
+    {
+      "name": "get_wholesale_order",
+      "description": "Status of a wholesale order."
+    },
+    {
+      "name": "request_wholesale_stock",
+      "description": "Ask wholesale suppliers for stock the catalogue does not show."
     }
   ],
   "compatibility": {

@@ -21,12 +21,11 @@ export const crosslistSchema = {
 };
 
 export const crosslistDescription =
-  "List existing FLUF products on one or more marketplaces. " +
-  "IMPORTANT: this is not always synchronous. Some channels are completed by the " +
-  "seller's own browser extension, so they come back `queued` and go live minutes " +
-  "later — report that honestly rather than telling the user the item is listed. " +
-  "Read `status` per channel in the response. Repeats of the same (product, " +
-  "channel) pair within 30s are ignored as accidental double-submits.";
+  "List existing FLUF products on one or more marketplaces. Not always " +
+  "synchronous: channels completed by the seller's own browser extension (e.g. " +
+  "Vinted, Facebook) return `queued` and go live minutes later. The response has " +
+  "a `status` per channel. Repeats of the same (product, channel) pair within 30s " +
+  "are ignored as accidental double-submits.";
 
 /** Per-channel outcome, normalised so an agent doesn't have to interpret internals. */
 type Outcome = "listed" | "queued" | "failed" | "unknown";

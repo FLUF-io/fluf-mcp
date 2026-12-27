@@ -1,5 +1,5 @@
 const DEFAULT_BASE_URL = "https://fluf.io";
-export const VERSION = "0.2.6";
+export const VERSION = "0.2.11";
 
 // The token UI moved out of Settings in Aug 2026 and is now its own route,
 // reachable from More → Developers in the sidebar. The old
@@ -49,7 +49,7 @@ export class FlufClient {
   }
 
   async request<T = unknown>(
-    method: "GET" | "POST" | "PUT" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
     body?: unknown
   ): Promise<T> {

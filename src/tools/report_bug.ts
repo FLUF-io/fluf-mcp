@@ -74,18 +74,14 @@ export const reportBugSchema = {
 };
 
 export const reportBugDescription =
-  "Raise a bug with FLUF support. Two situations call for it, and the second is " +
-  "the one that gets missed:\n" +
-  "1. The user describes a problem with FLUF that you can't resolve yourself.\n" +
-  "2. YOU hit the problem — a FLUF tool keeps failing, returns something that " +
-  "contradicts itself or the user's account, or leaves you unable to finish the " +
-  "task. The user never has to mention it first, and being stuck is not a reason " +
-  "to keep retrying quietly. File the report, then tell the user what you filed.\n" +
-  "KEEP IT SHORT. This arrives as a direct message in a human inbox: a title, two " +
-  "or three sentences, and the identifiers. Long reports get read last. " +
-  "Don't file for things the user can fix themselves (expired token, lapsed plan, " +
-  "a channel needing reauthorisation) — tell them the fix instead. Their account " +
-  "identity is attached automatically — don't ask for it. Replies arrive in the " +
+  "Send a bug report to FLUF's human support team. Use it when the user describes " +
+  "a problem with FLUF that can't be resolved here, or when a FLUF tool keeps " +
+  "failing or contradicts the user's account and the user agrees to report it. " +
+  "The report arrives as a direct message a person reads, so the fields are " +
+  "short: a title, two or three sentences, and the identifiers. Problems the " +
+  "user can fix themselves (expired token, lapsed plan, a channel needing " +
+  "reauthorisation) are not bugs — the fix belongs in the reply instead. The " +
+  "user's account identity is attached automatically. Replies arrive in the " +
   "user's FLUF inbox.";
 
 export async function runReportBug(

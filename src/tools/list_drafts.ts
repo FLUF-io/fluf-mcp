@@ -30,13 +30,12 @@ export const listDraftsSchema = {
 
 export const listDraftsDescription =
   "List the seller's review drafts: listings FLUF has prepared but not sent. A " +
-  "`failed` draft is one a marketplace refused for a reason the seller can fix — the " +
-  "`reason` says what it objected to, and `fields` holds every value with `editable: " +
-  "true` on the ones that can be changed (a `select` field lists its `options`). A " +
-  "`pending_review` draft is simply waiting for a go-ahead. Read a draft, decide the " +
-  "corrected value from the product itself (never invent one), then call " +
-  "`approve_draft` with the edits. Once the item is live on that marketplace its draft " +
-  "leaves this list on its own.";
+  "`failed` draft is one a marketplace refused for a reason the seller can fix — " +
+  "the `reason` says what it objected to, and `fields` holds every value with " +
+  "`editable: true` on the ones that can be changed (a `select` field lists its " +
+  "`options`). A `pending_review` draft is waiting for a go-ahead. approve_draft " +
+  "sends a draft, with corrected values if any. Once the item is live on that " +
+  "marketplace its draft leaves this list on its own.";
 
 export async function runListDrafts(
   client: FlufClient,

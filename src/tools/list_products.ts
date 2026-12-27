@@ -6,27 +6,27 @@ export const listProductsSchema = {
     .string()
     .optional()
     .describe(
-      "Filter by the channel a product came FROM (e.g. 'shopify', 'depop'). " +
-        "Call list_channels for the values valid on this account. Omit for all sources."
+      "Filter by the channel a product came FROM (e.g. 'shopify', 'depop'); " +
+        "list_channels returns the values valid on this account. Omit for all sources."
     ),
   search: z.string().optional().describe("Search by title or SKU."),
   status: z
     .enum(["active", "sold", "draft", "all"])
     .optional()
     .describe(
-      "Listing status. Omit to get in-stock products only (a `search` with no status covers sold ones too). " +
-        "'sold' = products FLUF holds as out of stock, i.e. sold on some channel; 'all' = in and out of stock. " +
-        "Note that `status` is FLUF's record of what the channel last said, so a listing that has " +
-        "since ended still reads 'active'. Use each row's `liveness` field to tell live from stale."
+      "Listing status. Omit to get in-stock products only (a `search` with no status " +
+        "covers sold ones too). 'sold' = products FLUF holds as out of stock, i.e. sold " +
+        "on some channel; 'all' = in and out of stock. `status` is FLUF's record of " +
+        "what the channel last said, so a listing that has since ended still reads " +
+        "'active'; each row's `liveness` field distinguishes live from stale."
     ),
   liveness: z
     .enum(["confirmed", "unconfirmed", "unknown"])
     .optional()
     .describe(
-      "Filter by whether the channel has recently confirmed the listing still exists. " +
-        "Use 'confirmed' whenever you are COUNTING a seller's live catalogue or deciding " +
-        "whether two rows are duplicates — it narrows `total` as well as the rows, which " +
-        "`status` does not."
+      "Filter by whether a channel has recently confirmed the listing still exists. " +
+        "'confirmed' gives the seller's live catalogue, and it narrows `total` as well " +
+        "as the rows, which `status` does not."
     ),
   crosslisted_to: z
     .array(z.string())
@@ -49,20 +49,17 @@ export const listProductsSchema = {
 };
 
 export const listProductsDescription =
-  "List the authenticated seller's FLUF products. Each row carries a `vid` — the " +
-  "product handle the crosslist tool takes — plus title, price, stock, source " +
-  "channel and the channels it is already live on.\n\n" +
-  "IMPORTANT for audits and counts: `status` is what the channel last told FLUF, " +
-  "not a live check, so an ended listing keeps reading 'active'. Each row also " +
-  "carries `liveness` ('confirmed' | 'unconfirmed' | 'unknown'), `last_seen_at` and " +
-  "`last_seen_age_hours` — when a channel scan last returned that listing. When " +
-  "counting a seller's live catalogue, or deciding whether two rows are duplicates, " +
-  "**pass `liveness: \"confirmed\"`** and say so. Do not filter the rows yourself and " +
-  "quote `total` — `total` counts everything the filter did not exclude, so an " +
-  "unfiltered call reports the seller's whole index history as if it were live. Two 'active' rows for the " +
-  "same item are usually one listing that ended and its relist, not a duplicate — " +
-  "channels mint a new listing id on relist. Never advise ending a listing on the " +
-  "strength of this tool alone; tell the seller to confirm on the channel first.";
+  "List the authenticated seller's FLUF products. Each row has a `vid` (the " +
+  "product handle that crosslist accepts), title, price, stock, source channel " +
+  "and the channels it is already live on. `status` is what the channel last " +
+  "reported to FLUF, not a live check, so an ended listing can still read " +
+  "'active'. Each row's `liveness` ('confirmed' | 'unconfirmed' | 'unknown'), " +
+  "`last_seen_at` and `last_seen_age_hours` say when a channel scan last returned " +
+  "that listing. Filtering on `liveness: \"confirmed\"` narrows both the rows and " +
+  "`total` to listings a channel has recently confirmed; without it, `total` " +
+  "counts the seller's whole listing history. Two 'active' rows for the same item " +
+  "are usually one listing that ended and its relist, because channels issue a " +
+  "new listing id on relist.";
 
 export async function runListProducts(
   client: FlufClient,

@@ -14,17 +14,25 @@ export const askIntesaSchema = {
       "Continue an existing conversation. Omit to start a new one — the id is " +
         "returned so follow-up calls can thread onto it."
     ),
+  mode: z
+    .enum(["standard", "advanced", "max"])
+    .optional()
+    .describe(
+      "How much work Intesa puts into this one request. `standard` (default) is " +
+        "free. `advanced` is a stronger assistant for 5 credits; `max` thinks " +
+        "longer for 10 credits. Credits come from the seller's FLUF balance, so " +
+        "use a paid mode only when the seller asked for it. They are returned if " +
+        "the request cannot be completed; `credits_used` says what was charged."
+    ),
 };
 
 export const askIntesaDescription =
   "Ask Intesa, the FLUF assistant that runs inside the seller's own account. " +
-  "Intesa can do things this MCP server cannot: diagnose why a channel stopped " +
-  "syncing, explain a listing error, run bulk jobs, search the seller's history " +
-  "and read FLUF's support docs. Prefer the direct tools (list_products, " +
-  "crosslist, get_orders) for simple reads and writes — they are faster and " +
-  "cheaper. Reach for this when the question is diagnostic or open-ended, e.g. " +
-  "'why did my last five Vinted listings fail?'. Replies can take up to a " +
-  "minute because Intesa runs its own multi-step tool loop.";
+  "Intesa can diagnose why a channel stopped syncing, explain a listing error, " +
+  "run bulk jobs, search the seller's history and read FLUF's support docs, which " +
+  "the other tools here do not cover. Suited to diagnostic or open-ended " +
+  "questions, e.g. 'why did my last five Vinted listings fail?'. Replies can take " +
+  "up to a minute because Intesa runs its own multi-step tool loop.";
 
 interface ChatResponse {
   success?: boolean;
@@ -33,11 +41,13 @@ interface ChatResponse {
   response?: string;
   tool_calls?: Array<{ name?: string; tool_name?: string }>;
   tokens_used?: number;
+  mode?: string;
+  credits_used?: number;
 }
 
 export async function runAskIntesa(
   client: FlufClient,
-  args: { message: string; conversation_id?: number }
+  args: { message: string; conversation_id?: number; mode?: string }
 ) {
   // The non-streaming /chat path is the right one here: MCP is request/response,
   // and /chat/stream's SSE frames would have to be buffered back into a single
@@ -51,6 +61,7 @@ export async function runAskIntesa(
       ...(args.conversation_id
         ? { conversation_id: args.conversation_id }
         : {}),
+      ...(args.mode ? { mode: args.mode } : {}),
     }
   );
 
@@ -64,6 +75,9 @@ export async function runAskIntesa(
     reply: res.response ?? "",
     conversation_id: res.conversation_id,
     tools_used: toolsUsed,
+    ...(args.mode
+      ? { mode: res.mode ?? "standard", credits_used: res.credits_used ?? 0 }
+      : {}),
     note: res.response
       ? undefined
       : "Intesa returned an empty reply — it may have timed out mid-answer. Retry, or ask a narrower question.",

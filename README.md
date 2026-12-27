@@ -9,7 +9,7 @@ support ticket.
 One account, one token, every marketplace you've connected — the agent never has
 to learn a per-marketplace API, and never handles your marketplace credentials.
 
-Six **tools** are the primitives. Five **recipes** are the outcomes — named
+Thirteen **tools** are the primitives. Five **recipes** are the outcomes — named
 workflows that chain the tools in the right order, surfaced in your client as
 slash commands. Most people want a recipe.
 
@@ -50,13 +50,21 @@ is how an agent loses a seller's trust:
 | Tool            | What it does |
 | --------------- | ------------ |
 | `list_channels` | Which marketplaces this account has connected, and which it can list to. |
+| `search_wholesale` | Wholesale sourcing: bulk stock to buy and resell, direct from suppliers, with price per unit, minimum order and stock. |
+| `get_wholesale_lot` | Full details of one wholesale lot. |
+| `quote_wholesale_order` | Delivered price per supplier (goods, carriage, VAT, 5% buyer protection fee) before ordering. |
+| `place_wholesale_order` | Place the order; returns a pay link per supplier. The seller pays by card, money is held until the goods arrive. |
+| `get_wholesale_order` | Status of a wholesale order. |
+| `request_wholesale_stock` | Ask suppliers for stock the catalogue doesn't show; offers are emailed to the seller. |
 | `list_products` | Your products, with the channels each one is already live on. |
 | `crosslist`     | List one or more products on one or more marketplaces. |
 | `get_orders`    | Your orders across every connected marketplace, in one shape. |
 | `list_drafts`   | Listings a marketplace refused for a fixable reason (size, brand, category, price, wording), with the reason and the editable fields — plus anything waiting for your go-ahead. |
 | `approve_draft` | Correct a draft's fields and send it to the marketplace. |
+| `delete_products` | Remove products from FLUF (restorable for 60 days); optionally end their marketplace listings too. |
 | `ask_intesa`    | Ask FLUF's own assistant an open-ended question about your account — why a channel stopped syncing, what a listing error means, what sold and where. |
-| `report_bug`    | Raise a bug with FLUF support on your behalf — either when you report a problem, or when the agent itself gets stuck and can't finish the job. |
+| `report_bug`    | Send a short bug report to FLUF support, with the error text and ids attached. |
+| `send_feedback` | Tell the FLUF team what was useful, confusing, wrong or missing, after you approve the text. |
 
 ## Get a token
 
@@ -68,9 +76,18 @@ You need a FLUF Connect account on an active plan; the API is a paid feature.
 
 ## Install
 
-Two ways in. Pick the first unless you have a reason not to.
+### Claude (web, desktop, mobile) — no install, no token (recommended)
 
-### Claude Desktop — one click, no Node (recommended)
+FLUF runs a hosted copy of this server at `https://fluf.io/wp-json/fc/mcp`. In
+Claude, open **Customize → Connectors → Add → Add custom connector**, enter that
+URL, select **Connect**, sign in to FLUF and choose **Allow**. That's it: no
+token to copy, and it works in the Claude mobile apps too. Revoke access by
+deleting the **Claude** token under **More → Developers** in FLUF Connect.
+
+Any other client that connects to a remote MCP URL can use the same address,
+with OAuth or an `Authorization: Bearer fluf_pat_…` header.
+
+### Claude Desktop — one-click bundle
 
 Download **`fluf-mcp-<version>.mcpb`** from the
 [latest release](https://github.com/FLUF-io/fluf-mcp/releases/latest) and open it.
@@ -162,7 +179,9 @@ Three things worth knowing:
   assistant inside FLUF, which runs its own multi-step investigation before
   answering — so it can explain *why* something happened, not just report what
   is. Replies can take up to a minute. Use the direct tools for simple reads;
-  reach for this when the question is diagnostic or open-ended.
+  reach for this when the question is diagnostic or open-ended. Set `mode` to
+  `advanced` (5 credits) or `max` (10 credits) for harder questions; the default
+  is free.
 
 ## Develop
 
@@ -196,3 +215,15 @@ MIT — see [LICENSE](LICENSE). © FLUF.io.
 
 The server itself is open; the account it talks to is not. You'll still need a FLUF
 Connect account on an active plan for any of it to do anything.
+
+### Bulk title and description edits
+
+Unreleased: `update_listing_text` items also take `price` (major units) and `stock`; new `link_listing` joins a marketplace listing to a FLUF product (like Find & combine). Every write is priced in credits and works on every plan, Free included.
+
+Version 0.2.9 adds `update_listing_text`: new titles and/or descriptions for up to 50 products per call, sent to their live listings. Pass `channels` (e.g. `["vinted"]`) to update those marketplaces only; the listings elsewhere keep their text. Requires seller confirmation (`confirmed: true`) and a write-enabled token. Each item is one `PATCH /items/{vid}`, so it needs that endpoint's `channels` support on the FLUF server (deployed 24 Nov 2026).
+
+### Durable eBay crosslisting tasks
+
+Version 0.2.8 includes `get_crosslisting_tasks`, `start_crosslisting_task`, `stop_crosslisting_task`, and `resume_crosslisting_task`. Start/resume require seller confirmation (`confirmed: true`); scope is 1–100 imported FLUF product IDs, one eBay connection, 1–100 attempts per UTC day, and 1–30 days. Stop supports pause or cancel. Poll progress: accepted or verifying does not mean live. See the [task API guide](https://fluf.io/developers/docs/crosslisting-tasks/). These tools require the corresponding crosslisting task API deployment on the FLUF server. If that deployment is not available, task requests return a missing-route error; upgrading the npm client alone does not enable the backend.
+
+Test the built stdio server against a local HTTP fixture with `node scripts/test-crosslisting-tasks.mjs`.
